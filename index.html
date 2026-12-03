@@ -63,6 +63,7 @@ tr:hover .del{opacity:1}
  <button id="prev" title="Hari sebelumnya">◀</button><button id="next" title="Hari berikutnya">▶</button>
  <button id="pst">📥 Tempel daftar</button>
  <button id="add">+ Tambah baris</button>
+ <button id="all">✓ Centang semua</button>
  <button id="clr">Kosongkan centang</button>
  <span class="sp"></span>
  <span id="st" style="font-size:12px;opacity:.7">Tersimpan otomatis</span>
@@ -149,6 +150,7 @@ $("go").onclick=function(){
  S.days[cur]=base.concat(out);syncTpl();save();render();
  $("ta").value="";$("msg").textContent="";$("pnl").hidden=true;
 };
+$("all").onclick=function(){rows().forEach(function(r){if(r.n||r.q||r.s){r.j="ok";r.k="baik"}});save();render()};
 $("clr").onclick=function(){rows().forEach(function(r){r.j="";r.k=""});save();render()};
 function makeDocx(JSZip,d,logo){
 var W=9026,CW=[440,3386,1100,950,760,760,815,815];
