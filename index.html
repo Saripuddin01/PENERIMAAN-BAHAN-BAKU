@@ -47,12 +47,12 @@ tr:hover .del{opacity:1}
 .pnl textarea{width:100%;padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;resize:vertical}
 .pnl label{font-size:13px;margin-right:12px}
 *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-@page{size:A4;margin:12mm}
+@page{size:A4;margin:25.4mm}
 @media print{
  body{background:#fff}.bar,.hint,.pnl{display:none}.wrap{padding:0;overflow:visible}
  .sheet{box-shadow:none;margin:0;width:auto;min-height:0;padding:0}
  .del{display:none}td.c:hover,td input:focus{background:transparent}
- thead{display:table-header-group}tr{break-inside:avoid}.ttd{break-inside:avoid}
+ thead{display:table-header-group}td,th{height:17px}tr{break-inside:avoid}.ttd{break-inside:avoid}
 }
 </style>
 </head>
@@ -63,14 +63,13 @@ tr:hover .del{opacity:1}
  <button id="prev" title="Hari sebelumnya">◀</button><button id="next" title="Hari berikutnya">▶</button>
  <button id="pst">📥 Tempel daftar</button>
  <button id="add">+ Tambah baris</button>
- <button id="all" title="Centang Sesuai dan Baik untuk semua bahan yang ada di daftar">☑ Centang semua</button>
  <button id="clr">Kosongkan centang</button>
  <span class="sp"></span>
  <span id="st" style="font-size:12px;opacity:.7">Tersimpan otomatis</span>
  <button id="wrd">📄 Simpan Word</button>
  <button class="p" id="prt">🖨 Cetak / Simpan PDF</button>
 </div>
-<div class="hint">Pilih tanggal, lalu isi daftar lewat "Tempel daftar" atau ketik langsung di tabel. Tombol "Centang semua" langsung mencentang Sesuai dan Baik untuk semua bahan. Tanggal baru selalu mulai dengan tabel kosong.</div>
+<div class="hint">Atur tanggal di atas, isi atau ubah kolom langsung di tabel, klik kotak Sesuai/Tidak dan Baik/Rusak untuk mencentang. Daftar bahan otomatis terbawa ke tanggal berikutnya.</div>
 <div class="pnl" id="pnl" hidden>
  <b>Tempel daftar bahan</b>
  <small>Satu bahan per baris: nama, jumlah, satuan (dipisah tab atau spasi lebar, bisa disalin langsung dari Excel/Word/chat).</small>
@@ -99,24 +98,23 @@ tr:hover .del{opacity:1}
 <script>
 (function(){
 var KEY="ppbb_v1",MIN=30;
-var DEF={kota:"Makassar",jab1:"Kepala SPPG Kota Makassar",jab2:"Tamalate Mannuruki 3",nama:"Ashad Ian Muhyl Ardiansyah Syam",days:{}};
+var DEF={kota:"Makassar",jab1:"Kepala SPPG Kota Makassar",jab2:"Tamalate Mannuruki 3",nama:"Ashad Ian Muhyl Ardiansyah Syam",
+ tpl:[["Pisang ulin","50","sisir"],["Beras","18","kg"],["Tempe","6","bayam"],["Buncis","6","kg"],["Wortel kupas","6","kg"],["Saos tomat","2","jerigen"],["Minyak goreng bimoli 2L","2","pcs"],["Ayam","22","kg"]].map(function(r){return{n:r[0],q:r[1],s:r[2]}}),days:{}};
 var S;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-if(!S||!S.days)S=JSON.parse(JSON.stringify(DEF));
+if(!S||!S.tpl)S=JSON.parse(JSON.stringify(DEF));
 var BL=["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
 var $=function(i){return document.getElementById(i)};
 var cur;
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));$("st").textContent="Tersimpan otomatis"}catch(e){$("st").textContent="Penyimpanan tidak tersedia"}}
 function iso(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function idn(s){var p=s.split("-");return +p[2]+" "+BL[+p[1]-1]+" "+p[0]}
-function blank(){return{n:"",q:"",s:"",j:"",k:""}}
 function rows(){
- if(!S.days[cur])S.days[cur]=[];
- var a=S.days[cur];while(a.length<MIN)a.push(blank());return a}
-function filled(){return rows().filter(function(r){return r.n||r.q||r.s})}
-function allOn(){var f=filled();return f.length>0&&f.every(function(r){return r.j==="ok"&&r.k==="baik"})}
+ if(!S.days[cur]){S.days[cur]=S.tpl.map(function(r){return{n:r.n,q:r.q,s:r.s,j:"",k:""}})}
+ var a=S.days[cur];while(a.length<MIN)a.push({n:"",q:"",s:"",j:"",k:""});return a}
+function syncTpl(){S.tpl=rows().filter(function(r){return r.n||r.q||r.s}).map(function(r){return{n:r.n,q:r.q,s:r.s}})}
 function inp(v,i,f){var t=document.createElement("td"),x=document.createElement("input");x.value=v;x.setAttribute("aria-label",f);
- x.oninput=function(){rows()[i][f]=x.value;save()};t.appendChild(x);return t}
+ x.oninput=function(){rows()[i][f]=x.value;syncTpl();save()};t.appendChild(x);return t}
 function chk(i,f,val){var t=document.createElement("td");t.className="c";var r=rows()[i];t.textContent=r[f]===val?"✓":"";
  t.onclick=function(){r[f]=r[f]===val?"":val;save();render()};return t}
 function render(){
@@ -124,21 +122,16 @@ function render(){
  a.forEach(function(r,i){
   var tr=document.createElement("tr"),n=document.createElement("td");n.className="n";n.textContent=i+1;
   var d=document.createElement("button");d.className="del";d.textContent="✕";d.title="Hapus baris";
-  d.onclick=function(){if(a.length>MIN||r.n||r.q||r.s){a.splice(i,1);save();render()}};n.appendChild(d);tr.appendChild(n);
+  d.onclick=function(){if(a.length>MIN||r.n||r.q||r.s){a.splice(i,1);syncTpl();save();render()}};n.appendChild(d);tr.appendChild(n);
   tr.appendChild(inp(r.n,i,"n"));tr.appendChild(inp(r.q,i,"q"));tr.appendChild(inp(r.s,i,"s"));
   tr.appendChild(chk(i,"j","ok"));tr.appendChild(chk(i,"j","no"));tr.appendChild(chk(i,"k","baik"));tr.appendChild(chk(i,"k","rusak"));
   tb.appendChild(tr)});
- $("all").textContent=allOn()?"☐ Batalkan semua centang":"☑ Centang semua";
  $("ttdTgl").textContent=idn(cur)}
 function setDate(v){cur=v;$("tgl").value=v;S.last=v;save();render()}
 $("tgl").onchange=function(){if(this.value)setDate(this.value)};
 function shift(n){var p=cur.split("-"),d=new Date(+p[0],+p[1]-1,+p[2]+n);setDate(iso(d))}
 $("prev").onclick=function(){shift(-1)};$("next").onclick=function(){shift(1)};
-$("add").onclick=function(){rows().push(blank());save();render();var i=document.querySelectorAll("#tb tr");i[i.length-1].querySelector("input").focus()};
-$("all").onclick=function(){
- var on=allOn();
- filled().forEach(function(r){r.j=on?"":"ok";r.k=on?"":"baik"});
- save();render()};
+$("add").onclick=function(){rows().push({n:"",q:"",s:"",j:"",k:""});save();render();var i=document.querySelectorAll("#tb tr");i[i.length-1].querySelector("input").focus()};
 $("pst").onclick=function(){var p=$("pnl");p.hidden=!p.hidden;if(!p.hidden)$("ta").focus()};
 $("cn").onclick=function(){$("pnl").hidden=true};
 $("go").onclick=function(){
@@ -152,13 +145,13 @@ $("go").onclick=function(){
  });
  if(!out.length){$("msg").textContent="Tidak ada baris yang terbaca";return}
  var rep=document.querySelector('input[name=md]:checked').value==="rep";
- var base=rep?[]:filled();
- S.days[cur]=base.concat(out);save();render();
+ var base=rep?[]:rows().filter(function(r){return r.n||r.q||r.s});
+ S.days[cur]=base.concat(out);syncTpl();save();render();
  $("ta").value="";$("msg").textContent="";$("pnl").hidden=true;
 };
 $("clr").onclick=function(){rows().forEach(function(r){r.j="";r.k=""});save();render()};
 function makeDocx(JSZip,d,logo){
-var W=10546,CW=[520,4306,1100,1100,850,850,910,910];
+var W=9026,CW=[440,3386,1100,950,760,760,815,815];
 function X(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}
 function R(t,o){return '<w:r><w:rPr><w:b w:val="'+(o.b?1:0)+'"/><w:sz w:val="'+(o.sz||20)+'"/></w:rPr><w:t xml:space="preserve">'+X(t)+'</w:t></w:r>'}
 function P(t,o){o=o||{};return '<w:p><w:pPr><w:spacing w:before="'+(o.bf||0)+'" w:after="'+(o.af||0)+'"/>'+(o.ind?'<w:ind w:left="'+o.ind+'"/>':'')+'<w:jc w:val="'+(o.jc||"left")+'"/></w:pPr>'+(t===""?"":R(t,o))+'</w:p>'}
@@ -170,18 +163,18 @@ var hd='<w:tr><w:trPr><w:tblHeader/></w:trPr>'+H("No.",0,{vm:"r"})+H("Jenis Baha
 var body=d.rows.map(function(r,i){
  var v=function(x,on){return x===on?"\u2713":""};
  var cells=[String(i+1),r.n,r.q,r.s,v(r.j,"ok"),v(r.j,"no"),v(r.k,"baik"),v(r.k,"rusak")];
- return '<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="300" w:hRule="atLeast"/></w:trPr>'+cells.map(function(t,k){return C(CW[k],P(t,{jc:"center",sz:k>3?24:20,b:k>3}))}).join("")+'</w:tr>'}).join("");
+ return '<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="260" w:hRule="atLeast"/></w:trPr>'+cells.map(function(t,k){return C(CW[k],P(t,{jc:"center",sz:20,b:k>3}))}).join("")+'</w:tr>'}).join("");
 var main='<w:tbl><w:tblPr><w:tblW w:w="'+W+'" w:type="dxa"/><w:tblBorders>'+B+'</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="40" w:type="dxa"/><w:right w:w="40" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>'+CW.map(function(w){return '<w:gridCol w:w="'+w+'"/>'}).join("")+'</w:tblGrid>'+hd+body+'</w:tbl>';
 var EMU=594360;
 var pic='<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="'+EMU+'" cy="'+EMU+'"/><wp:docPr id="1" name="Logo"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="0" name="logo.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+EMU+'" cy="'+EMU+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>';
 var kop='<w:tbl><w:tblPr><w:tblW w:w="'+W+'" w:type="dxa"/><w:tblBorders><w:bottom w:val="single" w:sz="10" w:space="0" w:color="000000"/></w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid><w:gridCol w:w="1200"/><w:gridCol w:w="'+(W-1200)+'"/></w:tblGrid><w:tr>'+
  C(1200,'<w:p><w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr>'+pic+'</w:p>')+
- C(W-1200,P("SATUAN PELAYANAN PEMENUHAN GIZI",{b:1,sz:28,jc:"center"})+P("TAMALATE MANNURUKI 3",{b:1,sz:28,jc:"center"})+P("YAYASAN KAMU HEBAT INDONESIA (YKHI)",{b:1,sz:20,jc:"center"})+P("JL. MANNURUKI BTN TABARIA NO. C4/4, RT 01/RW 01 KEL. MANNURUKI, KEC. TAMALATE, KOTA MAKASSAR, SULAWESI SELATAN, 90221",{sz:12,jc:"center"}))+'</w:tr></w:tbl>';
-var ind=5900;
+ C(W-1200,P("SATUAN PELAYANAN PEMENUHAN GIZI",{b:1,sz:28,jc:"center"})+P("TAMALATE MANNURUKI 3",{b:1,sz:28,jc:"center"})+P("YAYASAN KAMU HEBAT INDONESIA (YKHI)",{b:1,sz:20,jc:"center"})+P("JL. MANNURUKI BTN TABARIA NO. C4/4, RT 01/RW 01 KEL. MANNURUKI, KEC. TAMALATE, KOTA MAKASSAR, SULAWESI SELATAN, 90221",{sz:11,jc:"center"}))+'</w:tr></w:tbl>';
+var ind=5000;
 var doc='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>'+kop+
  P("FORM PEMERIKSAAN BAHAN BAKU",{b:1,jc:"center",bf:240,af:160})+main+
- P(d.kota+", "+d.tgl,{ind:ind,bf:320,sz:20})+P(d.jab1,{ind:ind,bf:160,sz:20})+P(d.jab2,{ind:ind,sz:20})+P(d.nama,{ind:ind,bf:900,b:1,sz:20})+
- '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="680" w:right="680" w:bottom="680" w:left="680" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body></w:document>';
+ P(d.kota+", "+d.tgl,{ind:ind,bf:320,sz:20})+P(d.jab1,{ind:ind,bf:160,sz:20})+P(d.jab2,{ind:ind,sz:20})+P(d.nama,{ind:ind,bf:700,b:1,sz:20})+
+ '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body></w:document>';
 var NS='http://schemas.openxmlformats.org/';
 var z=new JSZip();
 z.file("[Content_Types].xml",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>');
